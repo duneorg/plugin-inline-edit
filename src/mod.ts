@@ -98,6 +98,9 @@ const plugin: DunePlugin = {
       userName: auth.username,
       pluginVersion: plugin.version,
       actions,
+      // Core 0.37.2 and later show drafts to editors and mark them; the field is
+      // read loosely so this works with an older contract and core.
+      draft: (page as { draft?: boolean }).draft === true,
     });
   },
 };

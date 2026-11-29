@@ -1,5 +1,6 @@
 import { assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { annotateEditableElements, buildAdminBarHtml } from "../src/bar.ts";
+import plugin from "../src/mod.ts";
 
 const baseOpts = {
   sourcePath: "03.arbeitswelt/01.test.mdx",
@@ -203,4 +204,38 @@ Deno.test("buildAdminBarHtml: multiple actions render in order", () => {
   const aIdx = html.indexOf('id="a"');
   const bIdx = html.indexOf('id="b"');
   assertEquals(aIdx > -1 && bIdx > -1 && aIdx < bIdx, true);
+});
+
+Deno.test("buildAdminBarHtml: a draft page is labelled unpublished, a published one is not", () => {
+  assertStringIncludes(
+    buildAdminBarHtml({ ...baseOpts, draft: true }),
+    'class="dune-ab-draft" title="Visitors cannot see this page">Unpublished</span>',
+  );
+  for (const opts of [baseOpts, { ...baseOpts, draft: false }]) {
+    assertEquals(buildAdminBarHtml(opts).includes('<span class="dune-ab-draft"'), false);
+  }
+});
+
+Deno.test("transformResponse: passes core's draft flag on to the bar", async () => {
+  const bar = async (page: Record<string, unknown>) => {
+    const res = await plugin.transformResponse!({
+      req: new Request("http://localhost/news/secret"),
+      response: new Response("<html><body><h1>T</h1></body></html>", {
+        headers: { "content-type": "text/html" },
+      }),
+      auth: { username: "ed", role: "admin", hasPermission: () => true },
+      config: {} as never,
+      page: {
+        sourcePath: "news/secret.md",
+        route: "/news/secret",
+        title: "T",
+        template: "default",
+        ...page,
+      },
+      capabilities: { get: () => undefined, list: () => [], providers: () => [] } as never,
+    });
+    return await res.text();
+  };
+  assertStringIncludes(await bar({ draft: true }), '<span class="dune-ab-draft"');
+  assertEquals((await bar({})).includes('<span class="dune-ab-draft"'), false);
 });
