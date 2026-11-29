@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The bar says when a page is unpublished.** On a draft shown to an editor (`@dune/core` 0.37.2 and later, duneorg/dune#178) it carries an "Unpublished" label. Nothing changes on older cores.
+
 ## [3.1.0] — 2026-11-13
 
 ### Changed

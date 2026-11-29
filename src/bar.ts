@@ -138,6 +138,8 @@ export function buildAdminBarHtml(opts: {
    * computed it, e.g. call sites predating this option.
    */
   hasEditableContent?: boolean;
+  /** The page is unpublished and shown to an editor as a draft: the bar says so. */
+  draft?: boolean;
 }): string {
   const {
     sourcePath,
@@ -146,6 +148,7 @@ export function buildAdminBarHtml(opts: {
     pluginVersion,
     actions = [],
     hasEditableContent = true,
+    draft = false,
   } = opts;
   const encodedPath = encodeURIComponent(sourcePath);
   // The routes below are this plugin's own (core gates them and hands the
@@ -186,6 +189,10 @@ export function buildAdminBarHtml(opts: {
   #dune-admin-bar .dune-ab-escape {
     color: rgba(255,255,255,.55); text-decoration: none;
     font-size: 12px; margin-left: auto;
+  }
+  #dune-admin-bar .dune-ab-draft {
+    background: #f59e0b; color: #1a1a2e; border-radius: 4px;
+    padding: 3px 8px; font-size: 11px; font-weight: 700; text-transform: uppercase;
   }
   #dune-admin-bar .dune-ab-user { font-size: 11px; opacity: .5; }
   body { padding-top: 40px !important; }
@@ -292,6 +299,11 @@ export function buildAdminBarHtml(opts: {
 <div id="dune-admin-bar">
   <span class="dune-ab-brand">✦ DUNE</span>
   <span class="dune-ab-title">${escapeHtml(pageTitle ?? sourcePath)}</span>
+  ${
+    draft
+      ? `<span class="dune-ab-draft" title="Visitors cannot see this page">Unpublished</span>`
+      : ""
+  }
   ${
     hasEditableContent
       ? `<button id="dune-ab-edit-toggle">✎ Editing</button>
@@ -680,6 +692,8 @@ export async function injectAdminBar(
     pluginVersion: string;
     /** Buttons contributed by other plugins through the `bar.actions` capability point. */
     actions?: BarAction[];
+    /** The page is a draft: the bar says it is unpublished. */
+    draft?: boolean;
   },
 ): Promise<Response> {
   if (!response.body) return response;
