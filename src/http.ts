@@ -18,6 +18,7 @@
 import type { InlineEditRequestContext } from "@dune/plugin-api";
 import type { StorageAdapter } from "@dune/plugin-api";
 import { splitFile } from "./commit.ts";
+import { ContentTrustError, skipsSanitizing, type WriteGuard } from "./content-trust.ts";
 import { warnThrottled } from "./log.ts";
 
 /** Frontmatter key the admin stamps on create; the author of a page owns it. */
@@ -29,8 +30,17 @@ export interface RequestHandlerOptions {
   contentDir: string;
   /** Roles that may write `.tsx` pages (`system.content.allow_tsx_format`); default admin only. */
   allowTsxFormat?: readonly string[];
-  commit(sourcePath: string, author: string): Promise<void>;
-  patchFields(sourcePath: string, fields: Record<string, unknown>, author: string): Promise<void>;
+  /** Roles that may write `.mdx` pages (`system.content.allow_mdx_format`); default admin only. */
+  allowMdxFormat?: readonly string[];
+  /** Roles that may write pages with `trusted_html`; default admin only. */
+  allowTrustedHtml?: readonly string[];
+  commit(sourcePath: string, author: string, authorize: WriteGuard): Promise<void>;
+  patchFields(
+    sourcePath: string,
+    fields: Record<string, unknown>,
+    author: string,
+    authorize: WriteGuard,
+  ): Promise<void>;
 }
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -54,6 +64,8 @@ export function validatePagePath(p: string): boolean {
 export function createRequestHandler(opts: RequestHandlerOptions) {
   const { storage, contentDir, commit, patchFields } = opts;
   const allowTsx = opts.allowTsxFormat ?? ["admin"];
+  const allowMdx = opts.allowMdxFormat ?? ["admin"];
+  const allowTrusted = opts.allowTrustedHtml ?? ["admin"];
 
   return async function handleRequest(
     req: Request,
@@ -79,15 +91,30 @@ export function createRequestHandler(opts: RequestHandlerOptions) {
     const expected = action === "commit" ? "POST" : "PATCH";
     if (req.method !== expected) return json({ error: `Use ${expected}` }, 405);
 
+    const holds = (roles: readonly string[]) => ctx.editor.roles.some((r) => roles.includes(r));
+
     // Writes: TSX executes server-side code, so only the roles named for it may
     // rewrite one; and authors may only write their own pages.
     const { editor } = ctx;
-    if (/\.tsx$/i.test(sourcePath) && !editor.roles.some((r) => allowTsx.includes(r))) {
+    if (/\.tsx$/i.test(sourcePath) && !holds(allowTsx)) {
       return json({
         error:
           "TSX format requires admin role. TSX pages execute server-side code and must be edited by trusted authors.",
       }, 403);
     }
+    // MDX expressions and imports run on the server too.
+    if (/\.mdx$/i.test(sourcePath) && !holds(allowMdx)) {
+      return json({
+        error:
+          "MDX format requires admin role. MDX pages execute server-side code and must be edited by trusted authors.",
+      }, 403);
+    }
+    // A page served unsanitized, before or after the write, needs a trusted role.
+    const authorize: WriteGuard = (before, after) => {
+      if (!holds(allowTrusted) && (skipsSanitizing(before) || skipsSanitizing(after))) {
+        throw new ContentTrustError();
+      }
+    };
     // `relation` is core's decision from system.role_grants: admin and editor edit any page, an
     // author only the pages it created.
     if (editor.relation === "author") {
@@ -100,7 +127,7 @@ export function createRequestHandler(opts: RequestHandlerOptions) {
 
     try {
       if (action === "commit") {
-        await commit(sourcePath, editor.username);
+        await commit(sourcePath, editor.username, authorize);
         return json({ ok: true });
       }
       let body: unknown;
@@ -113,9 +140,12 @@ export function createRequestHandler(opts: RequestHandlerOptions) {
       if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
         return json({ error: "Body must be { fields: { ... } }" }, 400);
       }
-      await patchFields(sourcePath, fields as Record<string, unknown>, editor.username);
+      // Ownership is not client-writable.
+      const { createdBy: _ignored, ...writable } = fields as Record<string, unknown>;
+      await patchFields(sourcePath, writable, editor.username, authorize);
       return json({ ok: true });
     } catch (err) {
+      if (err instanceof ContentTrustError) return json({ error: err.message }, 403);
       warnThrottled(`http:${action}`, `${action} failed`, err);
       return json({ error: "Internal error" }, 500);
     }

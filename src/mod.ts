@@ -40,6 +40,11 @@ import { createInlineEditManager } from "./manager.ts";
 import { injectAdminBar } from "./bar.ts";
 import { BAR_ACTIONS } from "./bar-actions.ts";
 
+type ContentTrustSettings = {
+  allow_mdx_format?: string[];
+  allow_trusted_html?: string[];
+};
+
 const plugin: DunePlugin = {
   name: "inline-edit",
   version: "3.1.0",
@@ -69,6 +74,9 @@ const plugin: DunePlugin = {
           contentDir,
           hooks,
           allowTsxFormat: config.system.content.allow_tsx_format,
+          // Newer than the plugin contract's SystemConfig type.
+          allowMdxFormat: (config.system.content as ContentTrustSettings).allow_mdx_format,
+          allowTrustedHtml: (config.system.content as ContentTrustSettings).allow_trusted_html,
         }),
     );
   },

@@ -15,6 +15,7 @@ import { deleteYDoc, loadYDoc, persistYDoc } from "./ydoc-manager.ts";
 import { connectClient } from "./ws-server.ts";
 import { commitDoc, patchFrontmatterFields, splitFile } from "./commit.ts";
 import { createRequestHandler } from "./http.ts";
+import type { WriteGuard } from "./content-trust.ts";
 
 // ── Security limits ────────────────────────────────────────────────────────────
 
@@ -29,8 +30,13 @@ let _gcHandle: ReturnType<typeof setInterval> | undefined;
  * kept on the object so tests and scripts can drive it directly.
  */
 export interface InlineEditWriter {
-  commit(sourcePath: string, author: string): Promise<void>;
-  patchFields(sourcePath: string, fields: Record<string, unknown>, author: string): Promise<void>;
+  commit(sourcePath: string, author: string, authorize?: WriteGuard): Promise<void>;
+  patchFields(
+    sourcePath: string,
+    fields: Record<string, unknown>,
+    author: string,
+    authorize?: WriteGuard,
+  ): Promise<void>;
 }
 
 // ── Factory ────────────────────────────────────────────────────────────────────
@@ -206,7 +212,7 @@ export function createInlineEditManager(
       return response;
     },
 
-    async commit(sourcePath: string, author: string): Promise<void> {
+    async commit(sourcePath: string, author: string, authorize?: WriteGuard): Promise<void> {
       const entry = sessions.get(sourcePath);
 
       if (!entry) {
@@ -223,6 +229,7 @@ export function createInlineEditManager(
         history,
         contentDir,
         hooks,
+        authorize,
       });
 
       // Remove the Y.js binary after a successful commit — the `.md` file is
@@ -234,6 +241,7 @@ export function createInlineEditManager(
       sourcePath: string,
       fields: Record<string, unknown>,
       author: string,
+      authorize?: WriteGuard,
     ): Promise<void> {
       await patchFrontmatterFields({
         sourcePath,
@@ -243,6 +251,7 @@ export function createInlineEditManager(
         history,
         contentDir,
         hooks,
+        authorize,
       });
     },
 
@@ -269,6 +278,8 @@ export function createInlineEditManager(
     storage,
     contentDir,
     allowTsxFormat: opts.allowTsxFormat,
+    allowMdxFormat: opts.allowMdxFormat,
+    allowTrustedHtml: opts.allowTrustedHtml,
     commit: manager.commit,
     patchFields: manager.patchFields,
   });

@@ -10,6 +10,7 @@
  * before writing to the Y.js text; what we persist here is that Markdown.
  */
 
+import type { WriteGuard } from "./content-trust.ts";
 import { warnThrottled } from "./log.ts";
 import type * as Y from "yjs";
 import { parse as parseYaml, stringify as stringifyYaml } from "@std/yaml";
@@ -81,8 +82,10 @@ export async function commitDoc(opts: {
    * caller that omits it (a test, a script) still works.
    */
   hooks?: HookRegistry;
+  /** Runs before anything is recorded or written; throws to refuse. */
+  authorize?: WriteGuard;
 }): Promise<void> {
-  const { doc, sourcePath, author, storage, history, contentDir, hooks } = opts;
+  const { doc, sourcePath, author, storage, history, contentDir, hooks, authorize } = opts;
   const body = getDocBody(doc);
 
   const filePath = `${contentDir}/${sourcePath}`;
@@ -95,6 +98,8 @@ export async function commitDoc(opts: {
 
   const { header, frontmatter } = splitFile(raw);
   const committed = spliceBody(header, body);
+
+  authorize?.(raw, committed);
 
   // Record revision first (creates history entry).
   await history.record({
@@ -133,8 +138,10 @@ export async function patchFrontmatterFields(opts: {
   contentDir: string;
   /** Fires `onPageUpdate` after a successful write — see commitDoc(). */
   hooks?: HookRegistry;
+  /** Runs before anything is recorded or written; throws to refuse. */
+  authorize?: WriteGuard;
 }): Promise<void> {
-  const { sourcePath, author, storage, history, contentDir, hooks } = opts;
+  const { sourcePath, author, storage, history, contentDir, hooks, authorize } = opts;
   const fields = { ...opts.fields };
 
   const filePath = `${contentDir}/${sourcePath}`;
@@ -160,6 +167,7 @@ export async function patchFrontmatterFields(opts: {
   }
 
   const { frontmatter: updatedFm } = splitFile(patched);
+  authorize?.(raw, patched);
 
   await history.record({
     sourcePath,

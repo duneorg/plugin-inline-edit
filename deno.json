@@ -23,6 +23,7 @@
     "@std/assert": "jsr:@std/assert@^1",
     "@std/path": "jsr:@std/path@^1",
     "@std/yaml": "jsr:@std/yaml@^1",
+    "gray-matter": "npm:gray-matter@^4",
     "yjs": "npm:yjs@^13",
     "y-protocols/awareness": "npm:y-protocols@^1/awareness",
     "y-protocols/sync": "npm:y-protocols@^1/sync",

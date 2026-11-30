@@ -55,4 +55,8 @@ export interface InlineEditManagerOptions {
   hooks?: HookRegistry;
   /** Roles allowed to write `.tsx` pages through the HTTP routes (`system.content.allow_tsx_format`); default `["admin"]`. */
   allowTsxFormat?: readonly string[];
+  /** Roles allowed to write `.mdx` pages (`system.content.allow_mdx_format`); default `["admin"]`. */
+  allowMdxFormat?: readonly string[];
+  /** Roles allowed to write pages with `trusted_html` (`system.content.allow_trusted_html`); default `["admin"]`. */
+  allowTrustedHtml?: readonly string[];
 }

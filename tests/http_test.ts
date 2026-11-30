@@ -22,8 +22,13 @@ function setup(
     } as never,
     contentDir: "content",
     allowTsxFormat: opts.allowTsxFormat,
-    commit: (...a) => (calls.push(["commit", ...a]), Promise.resolve()),
-    patchFields: (...a) => (calls.push(["fields", ...a]), Promise.resolve()),
+    // The write guard (last argument) is covered in content_trust_test.ts.
+    commit: (p, author) => (calls.push(["commit", p, author]), Promise.resolve()),
+    patchFields: (
+      p,
+      fields,
+      author,
+    ) => (calls.push(["fields", p, fields, author]), Promise.resolve()),
   });
   const frontmatter = opts.frontmatter === undefined ? { title: "About" } : opts.frontmatter;
   const run = (
