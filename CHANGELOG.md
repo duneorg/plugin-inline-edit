@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [3.2.0] — 2026-11-30
+
+Security release. Upgrade together with `@dune/core` 0.37.3 and
+`@dune/plugin-admin` 5.0.1.
+
+### Security
+
+- **Editing MDX pages, and pages with `trusted_html`, needs the admin role** by default. Configure with `system.content.allow_mdx_format` and `allow_trusted_html`.
+- A page's owner (`createdBy`) can't be changed through the editor.
+
 ### Fixed
 
 - **Editing something that belongs to another file than the page now saves to that file.** On a page showing several files, such as posts listed on an article, a post's title or text was saved into the page's own file, replacing the page's title or body. Every such body is now editable too, not only the first.
