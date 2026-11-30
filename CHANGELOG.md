@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Editing something that belongs to another file than the page now saves to that file.** On a page showing several files, such as posts listed on an article, a post's title or text was saved into the page's own file, replacing the page's title or body. Every such body is now editable too, not only the first.
+
 ### Added
 
 - **The bar says when a page is unpublished.** On a draft shown to an editor (`@dune/core` 0.37.2 and later, duneorg/dune#178) it carries an "Unpublished" label. Nothing changes on older cores.

@@ -185,6 +185,32 @@ Deno.test("annotateEditableElements: a page already hand-annotated with data-dun
   assertStringIncludes(html, `data-dune-field="custom"`);
 });
 
+Deno.test("annotateEditableElements: every body with its own source is editable, one for the page", () => {
+  const { html } = annotateEditableElements(
+    `<div data-dune-body data-dune-source="posts/a.md">a</div>` +
+      `<div data-dune-body data-dune-source="posts/b.md">b</div>` +
+      `<div data-dune-body>page</div><div data-dune-body>second</div>`,
+    "articles/list.md",
+  );
+  assertEquals(html.match(/data-dune-editable="body"/g)?.length, 3);
+  assertStringIncludes(
+    html,
+    `<div data-dune-body data-dune-editable="body" data-dune-source="articles/list.md">page`,
+  );
+  assertStringIncludes(html, `<div data-dune-body>second</div>`);
+});
+
+Deno.test("buildAdminBarHtml: edits are saved to the element's own file", () => {
+  const html = buildAdminBarHtml(baseOpts);
+  // Source, fields and commit requests are all built from the element's file,
+  // never from the page-wide URLs.
+  assertStringIncludes(html, "contentUrl(sourcePath, 'source')");
+  assertStringIncludes(html, "contentUrl(sourcePath, 'fields')");
+  assertStringIncludes(html, "contentUrl(path, 'fields')");
+  assertStringIncludes(html, "commitFile(sourcePath)");
+  assertEquals(/fetch\(window\.__DUNE_(FIELDS|SOURCE|COMMIT)_URL__/.test(html), false);
+});
+
 Deno.test("annotateEditableElements: data-dune-no-edit on the body element means no editable content", () => {
   const { hasEditableContent } = annotateEditableElements(
     `<html><body><div data-dune-body data-dune-no-edit>text</div></body></html>`,
