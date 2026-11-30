@@ -34,7 +34,9 @@ import type { BarAction } from "./bar-actions.ts";
  * - Skip any element that already has a `data-dune-field` / `data-dune-editable`
  *   attribute (component kit) or `data-dune-no-edit`.
  * - `<h1>` → title field annotation (first occurrence only).
- * - The first element carrying `data-dune-body` → body annotation. Themes opt
+ * - Every element carrying `data-dune-body` with its own `data-dune-source` →
+ *   body annotation, editing that file (several posts on one page).
+ * - Of those without a source, the first → body annotation for this page. Themes opt
  *   in by placing this attribute on the element that wraps the rendered
  *   markdown body (the starter template does this by default). Without the
  *   marker, body editing is unavailable for the page.
@@ -56,16 +58,21 @@ export function annotateEditableElements(
   );
 
   let bodyAnnotated = false;
+  let pageBodyAnnotated = false;
   annotated = annotated.replace(
     /<[a-zA-Z][a-zA-Z0-9-]*\b[^>]*\bdata-dune-body\b[^>]*>/g,
     (match) => {
-      if (bodyAnnotated) return match;
       if (
         match.includes("data-dune-editable") ||
         match.includes("data-dune-no-edit")
       ) return match;
+      // Elements naming their own file are independent of each other. The rest
+      // stand for this page's body, of which there is only one.
+      const ownSource = match.includes("data-dune-source");
+      if (!ownSource && pageBodyAnnotated) return match;
+      if (!ownSource) pageBodyAnnotated = true;
       bodyAnnotated = true;
-      const sourceAttr = match.includes("data-dune-source") ? "" : ` ${src}`;
+      const sourceAttr = ownSource ? "" : ` ${src}`;
       return match.replace(/>$/, ` data-dune-editable="body"${sourceAttr}>`);
     },
   );
@@ -326,6 +333,23 @@ export function buildAdminBarHtml(opts: {
   window.__DUNE_USER_NAME__ = ${jsonStr(userName)};
   window.__DUNE_EDIT_WS_PATH__ = "/api/inline-edit/ws";
 
+  // An editable element may belong to another file than the page, such as a post
+  // listed on an article: it says so in data-dune-source, and is saved there.
+  function sourceOf(el) {
+    return el.getAttribute('data-dune-source') || window.__DUNE_EDIT_SOURCE_PATH__;
+  }
+  function contentUrl(path, action) {
+    return '/api/inline-edit/content/' + encodeURIComponent(path) + '/' + action;
+  }
+  function commitFile(path) {
+    return fetch(contentUrl(path, 'commit'), {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' }, body: '{}'
+    });
+  }
+  // Files with field edits that the Save button still has to commit.
+  var editedFiles = new Set();
+
   var editMode = true;
   document.body.classList.add('dune-edit-mode');
 
@@ -368,12 +392,13 @@ export function buildAdminBarHtml(opts: {
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving…';
       try {
-        var res = await fetch(window.__DUNE_COMMIT_URL__, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        });
+        var paths = editedFiles.size ? Array.from(editedFiles) : [window.__DUNE_EDIT_SOURCE_PATH__];
+        var results = await Promise.all(paths.map(async function(path) {
+          var r = await commitFile(path);
+          if (r.ok) editedFiles.delete(path);
+          return r;
+        }));
+        var res = { ok: results.every(function(r) { return r.ok; }) };
         saveBtn.textContent = res.ok ? 'Saved ✓' : 'Error ✗';
         saveBtn.style.background = res.ok ? '#2ecc71' : '#e74c3c';
         setTimeout(function() {
@@ -392,8 +417,8 @@ export function buildAdminBarHtml(opts: {
 
   // ── Auto-overlay activation ───────────────────────────────────────────────────
 
-  function patchField(fieldName, newValue) {
-    return fetch(window.__DUNE_FIELDS_URL__, {
+  function patchField(path, fieldName, newValue) {
+    return fetch(contentUrl(path, 'fields'), {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -463,8 +488,10 @@ export function buildAdminBarHtml(opts: {
       el.dataset.duneAoActive = '1';
       var fieldName = el.dataset.duneField;
 
+      var path = sourceOf(el);
+
       var saveDebounced = debounce(function(value) {
-        patchField(fieldName, value).catch(function() {});
+        patchField(path, fieldName, value).catch(function() {});
       }, DEBOUNCE_MS);
 
       el.addEventListener('input', function() {
@@ -489,6 +516,7 @@ export function buildAdminBarHtml(opts: {
     el.dataset.duneAoOriginal = el.textContent;
     el.contentEditable = 'true';
     el.focus();
+    editedFiles.add(sourceOf(el));
     markDirty();
   }
 
@@ -502,6 +530,7 @@ export function buildAdminBarHtml(opts: {
   function startBodyEditing(editEl) {
     if (editEl.dataset.duneEditing) return;
     editEl.dataset.duneEditing = '1';
+    var sourcePath = sourceOf(editEl);
 
     var toolbar = document.createElement('div');
     toolbar.className = 'dune-ao-body-toolbar';
@@ -572,17 +601,14 @@ export function buildAdminBarHtml(opts: {
           await new Promise(function(r) { setTimeout(r, 300); });
         } else {
           // Standalone path: write the markdown directly via the fields API.
-          var pr = await fetch(window.__DUNE_FIELDS_URL__, {
+          var pr = await fetch(contentUrl(sourcePath, 'fields'), {
             method: 'PATCH', credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fields: { __body: editor.getMarkdown() } })
           });
           if (!pr.ok) throw new Error('patch failed: ' + pr.status);
         }
-        var cr = await fetch(window.__DUNE_COMMIT_URL__, {
-          method: 'POST', credentials: 'include',
-          headers: { 'Content-Type': 'application/json' }, body: '{}'
-        });
+        var cr = await commitFile(sourcePath);
         if (!cr.ok) throw new Error('commit failed: ' + cr.status);
         statusSpan.textContent = 'Saved ✓';
         statusSpan.className = 'dune-status-saved';
@@ -607,7 +633,7 @@ export function buildAdminBarHtml(opts: {
 
     Promise.all([
       import('/plugins/inline-edit/editor.js?v=${pluginVersion}'),
-      fetch(window.__DUNE_SOURCE_URL__, { credentials: 'include' })
+      fetch(contentUrl(sourcePath, 'source'), { credentials: 'include' })
         .then(function(res) {
           if (!res.ok) throw new Error('source fetch failed: ' + res.status);
           return res.json();
@@ -617,7 +643,6 @@ export function buildAdminBarHtml(opts: {
       var data = loaded[1];
       if (!data || typeof data.body !== 'string') throw new Error('no markdown source');
       var wsProto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-      var sourcePath = window.__DUNE_EDIT_SOURCE_PATH__;
       editor = mod.mountBodyEditor({
         element: editorMount,
         wsUrl: wsProto + location.host + window.__DUNE_EDIT_WS_PATH__ +
