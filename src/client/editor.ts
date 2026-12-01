@@ -146,7 +146,9 @@ export function mountBodyEditor(opts: MountOptions): EditorHandle {
       extensions: [
         StarterKit,
         Link.configure({ openOnClick: false }),
-        Image,
+        // Inline, as in Markdown. As a block node its serializer does not end the
+        // block, so the next heading or rule was glued to the image on save.
+        Image.configure({ inline: true }),
         Table.configure({ resizable: false }),
         TableRow,
         TableCell,
