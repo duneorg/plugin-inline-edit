@@ -6,6 +6,8 @@
 
 - **Saving a page no longer damages the text around an image.** The block after an image was joined to it, so a
   heading became literal `####` text and a divider literal `---`, and a link around an image was dropped.
+- **An image alone in a table cell is no longer deleted on save.** The cell was written out empty. Cells with
+  an image next to text were not affected.
 
 ## [3.2.0] — 2026-11-30
 

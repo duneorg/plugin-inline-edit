@@ -28,13 +28,13 @@ import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
-import { Table } from "@tiptap/extension-table";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import TableRow from "@tiptap/extension-table-row";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import { Markdown } from "tiptap-markdown";
+import { MarkdownTable } from "./table-markdown.ts";
 import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as awarenessProtocol from "y-protocols/awareness";
@@ -149,7 +149,7 @@ export function mountBodyEditor(opts: MountOptions): EditorHandle {
         // Inline, as in Markdown. As a block node its serializer does not end the
         // block, so the next heading or rule was glued to the image on save.
         Image.configure({ inline: true }),
-        Table.configure({ resizable: false }),
+        MarkdownTable.configure({ resizable: false }),
         TableRow,
         TableCell,
         TableHeader,
