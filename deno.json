@@ -9,6 +9,9 @@
   "exports": {
     ".": "./src/mod.ts"
   },
+  "compilerOptions": {
+    "lib": ["deno.window", "dom"]
+  },
   "fmt": {
     "lineWidth": 100,
     "proseWrap": "preserve",

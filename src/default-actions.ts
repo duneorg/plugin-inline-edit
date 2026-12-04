@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 /**
  * The buttons the bar offers without any other plugin: add a page, attach a file,
  * publish or unpublish. They call the routes in `authoring-routes.ts`.
