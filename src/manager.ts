@@ -280,6 +280,7 @@ export function createInlineEditManager(
     allowTsxFormat: opts.allowTsxFormat,
     allowMdxFormat: opts.allowMdxFormat,
     allowTrustedHtml: opts.allowTrustedHtml,
+    authoring: { add: opts.add, maxUploadBytes: opts.maxUploadBytes },
     commit: manager.commit,
     patchFields: manager.patchFields,
   });

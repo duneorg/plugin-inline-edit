@@ -35,10 +35,12 @@
  * @since 1.0.0
  */
 
-import type { DunePlugin } from "@dune/plugin-api";
+import { type DunePlugin, MIN_CORE_VERSION } from "@dune/plugin-api";
 import { createInlineEditManager } from "./manager.ts";
 import { injectAdminBar } from "./bar.ts";
 import { BAR_ACTIONS } from "./bar-actions.ts";
+import { readConfig } from "./config.ts";
+import { defaultActions } from "./default-actions.ts";
 
 type ContentTrustSettings = {
   allow_mdx_format?: string[];
@@ -47,7 +49,8 @@ type ContentTrustSettings = {
 
 const plugin: DunePlugin = {
   name: "inline-edit",
-  version: "3.2.1",
+  version: "3.3.0",
+  requiresCore: MIN_CORE_VERSION,
   description:
     "Y.js-backed real-time inline content editing (TipTap WYSIWYG) with an editing bar, for any signed-in editor.",
   hooks: {},
@@ -77,11 +80,15 @@ const plugin: DunePlugin = {
           // Newer than the plugin contract's SystemConfig type.
           allowMdxFormat: (config.system.content as ContentTrustSettings).allow_mdx_format,
           allowTrustedHtml: (config.system.content as ContentTrustSettings).allow_trusted_html,
+          add: readConfig(config?.plugins?.["inline-edit"]).add,
+          maxUploadBytes:
+            ((config.system.content as { max_upload_mb?: number }).max_upload_mb ?? 25) *
+            1024 * 1024,
         }),
     );
   },
 
-  transformResponse({ req, response, auth, page, capabilities }) {
+  transformResponse({ req, response, auth, page, capabilities, config }) {
     // Only inject for signed-in editors (a site user or the admin's user, core has
     // checked pages.update) on content pages.
     if (!auth || !auth.hasPermission("pages.update")) return response;
@@ -98,7 +105,14 @@ const plugin: DunePlugin = {
 
     // Buttons any plugin contributed to the `bar.actions` point. This bar
     // renders them without knowing what they do.
-    const actions = capabilities.list(BAR_ACTIONS).flatMap((contribute) => contribute({ page }));
+    const actions = [
+      ...defaultActions({
+        config: readConfig(config?.plugins?.["inline-edit"]),
+        page,
+        can: (permission) => auth.hasPermission(permission),
+      }),
+      ...capabilities.list(BAR_ACTIONS).flatMap((contribute) => contribute({ page })),
+    ];
 
     return injectAdminBar(response, {
       sourcePath: page.sourcePath,

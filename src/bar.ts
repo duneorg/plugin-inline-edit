@@ -546,7 +546,7 @@ export function buildAdminBarHtml(opts: {
       b.style.background = 'rgba(255,255,255,.12)';
       return b;
     }
-    var insertImgBtn = mkInsertBtn('&#128444;', 'Insert image');
+    var insertImgBtn = mkInsertBtn('&#128444;', 'Insert image (Shift-click to paste a URL)');
     var insertTableBtn = mkInsertBtn('&#8862;', 'Insert table');
     var insertHrBtn = mkInsertBtn('&#8212;', 'Insert horizontal rule');
     var insertSep = document.createElement('span');
@@ -578,9 +578,11 @@ export function buildAdminBarHtml(opts: {
     editorWrap.appendChild(editorMount);
 
     var editor = null;
+    var handleRef = null;
 
     function deactivate() {
       if (editor) { editor.destroy(); editor = null; }
+      if (window.__DUNE_BODY_EDITOR__ === handleRef) window.__DUNE_BODY_EDITOR__ = null;
       if (editorWrap.parentNode) editorWrap.parentNode.removeChild(editorWrap);
       editEl.classList.remove('dune-body-editing');
       delete editEl.dataset.duneEditing;
@@ -660,6 +662,9 @@ export function buildAdminBarHtml(opts: {
       });
       return editor.ready;
     }).then(function() {
+      // Other scripts (plugins adding buttons to the bar) insert at the cursor through this handle.
+      handleRef = editor;
+      window.__DUNE_BODY_EDITOR__ = editor;
       statusSpan.textContent = '';
       editorMount.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') deactivate();
@@ -668,10 +673,38 @@ export function buildAdminBarHtml(opts: {
       insertImgBtn.disabled = false;
       insertTableBtn.disabled = false;
       insertHrBtn.disabled = false;
-      insertImgBtn.addEventListener('click', function() {
+      // Click: pick an image file and upload it next to the page. Shift-click: paste a URL instead.
+      insertImgBtn.addEventListener('click', function(ev) {
         if (!editor) return;
-        var url = window.prompt('Image URL:');
-        if (url && url.trim()) editor.insertImage(url.trim());
+        if (ev.shiftKey) {
+          var url = window.prompt('Image URL:');
+          if (url && url.trim()) editor.insertImage(url.trim());
+          return;
+        }
+        var input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.addEventListener('change', function() {
+          var file = input.files && input.files[0];
+          if (!file) return;
+          var form = new FormData();
+          form.append('file', file);
+          form.append('page', sourcePath);
+          statusSpan.textContent = 'Uploading…';
+          fetch('/api/inline-edit/media', { method: 'POST', body: form })
+            .then(function(r) {
+              return r.json().catch(function() { return {}; }).then(function(j) {
+                if (!r.ok) throw new Error(j.error || r.statusText);
+                return j;
+              });
+            })
+            .then(function(j) { statusSpan.textContent = ''; if (editor) editor.insertImage(j.url); })
+            .catch(function(e) {
+              statusSpan.textContent = 'Upload failed: ' + (e && e.message || e);
+              statusSpan.className = 'dune-status-error';
+            });
+        });
+        input.click();
       });
       insertTableBtn.addEventListener('click', function() {
         if (editor) editor.insertTable();

@@ -79,6 +79,8 @@ export interface EditorHandle {
   flushToDoc(): void;
   /** Insert an image at the current cursor position. */
   insertImage(url: string): void;
+  /** Insert `text` as a link to `url` at the current cursor position. */
+  insertLink(url: string, text: string): void;
   /** Insert a 3×3 table with a header row at the current cursor position. */
   insertTable(): void;
   /** Insert a horizontal rule at the current cursor position. */
@@ -315,6 +317,13 @@ export function mountBodyEditor(opts: MountOptions): EditorHandle {
     flushToDoc,
     insertImage(url: string) {
       editor?.chain().focus().setImage({ src: url }).run();
+    },
+    insertLink(url: string, text: string) {
+      editor?.chain().focus().insertContent({
+        type: "text",
+        text,
+        marks: [{ type: "link", attrs: { href: url } }],
+      }).run();
     },
     insertTable() {
       editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();

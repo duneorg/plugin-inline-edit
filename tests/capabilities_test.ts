@@ -121,3 +121,62 @@ Deno.test("transformResponse skips the admin's own pages, using the prefix the a
   }) as Response;
   assertEquals(out, response);
 });
+
+Deno.test("transformResponse puts the default buttons on the bar, before the contributed ones", async () => {
+  const render = async (
+    auth: Record<string, unknown>,
+    page: Record<string, unknown>,
+    config: Record<string, unknown> = {},
+  ) => {
+    // deno-lint-ignore no-explicit-any
+    const out = await (plugin.transformResponse as any)({
+      req: new Request("http://localhost/about"),
+      response: new Response("<html><body><h1>Hi</h1></body></html>", {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+      auth,
+      page: {
+        sourcePath: "about/default.md",
+        route: "/about/",
+        title: "About",
+        template: "default",
+        ...page,
+      },
+      config,
+      capabilities: reader([() => [{ id: "x:own", label: "Own button", href: "/x" }]]),
+    }) as Response;
+    return await out.text();
+  };
+  const editor = (...perms: string[]) => ({
+    username: "alice",
+    role: "editor",
+    hasPermission: (p: string) => perms.includes(p),
+  });
+
+  const full = await render(editor("pages.update", "pages.create", "media.upload"), {
+    draft: true,
+  });
+  for (const label of ["+ Page", "+ Attachment", "Publish", "Own button"]) {
+    assertStringIncludes(full, label);
+  }
+  assertEquals(full.indexOf("+ Page") < full.indexOf("Own button"), true);
+  assertStringIncludes(full, "/api/inline-edit/pages");
+
+  const updateOnly = await render(editor("pages.update"), {});
+  assertEquals(updateOnly.includes("+ Page"), false);
+  assertEquals(updateOnly.includes("+ Attachment"), false);
+  assertStringIncludes(updateOnly, "Unpublish");
+
+  // A site's own entries and labels.
+  const configured = await render(editor("pages.update", "pages.create"), {}, {
+    plugins: {
+      "inline-edit": {
+        add: [{ id: "story", label: "+ Neue Story" }],
+        buttons: { publish: false },
+      },
+    },
+  });
+  assertStringIncludes(configured, "+ Neue Story");
+  assertEquals(configured.includes("+ Page"), false);
+  assertEquals(configured.includes("Unpublish"), false);
+});

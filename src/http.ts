@@ -8,6 +8,7 @@
  *   GET   content/:encodedSourcePath/source   the Markdown body, no frontmatter
  *   POST  content/:encodedSourcePath/commit   flush the live session to history and disk
  *   PATCH content/:encodedSourcePath/fields   `{ fields: { title: "…", __body: "…" } }`
+ *   POST  pages, POST/DELETE media, POST publish   adding pages and files, see `authoring-routes.ts`
  *
  * `:encodedSourcePath` is the URL-encoded page source path,
  * e.g. `pages%2Fabout%2Fdefault.md`.
@@ -15,8 +16,13 @@
  * @module
  */
 
-import type { InlineEditRequestContext } from "@dune/plugin-api";
-import type { StorageAdapter } from "@dune/plugin-api";
+import type { InlineEditRequestContext, StorageAdapter } from "@dune/plugin-api";
+import {
+  AUTHORING_PATHS,
+  type AuthoringRoutesOptions,
+  createAuthoringRoutes,
+} from "./authoring-routes.ts";
+import { validatePagePath } from "./page-path.ts";
 import { splitFile } from "./commit.ts";
 import { ContentTrustError, skipsSanitizing, type WriteGuard } from "./content-trust.ts";
 import { warnThrottled } from "./log.ts";
@@ -34,6 +40,8 @@ export interface RequestHandlerOptions {
   allowMdxFormat?: readonly string[];
   /** Roles that may write pages with `trusted_html`; default admin only. */
   allowTrustedHtml?: readonly string[];
+  /** The pages/media/publish routes; see `authoring-routes.ts`. */
+  authoring?: AuthoringRoutesOptions;
   commit(sourcePath: string, author: string, authorize: WriteGuard): Promise<void>;
   patchFields(
     sourcePath: string,
@@ -43,22 +51,9 @@ export interface RequestHandlerOptions {
   ): Promise<void>;
 }
 
-const json = (body: unknown, status = 200) => Response.json(body, { status });
+export { validatePagePath };
 
-/**
- * A page path from a URL: relative, no traversal, nothing outside
- * `[a-zA-Z0-9._@-]` per segment.
- */
-export function validatePagePath(p: string): boolean {
-  if (p.length === 0 || p.length > 1024) return false;
-  if (p.includes("\0") || p.includes("\\") || p.startsWith("/")) return false;
-  const lower = p.toLowerCase();
-  if (lower.includes("%2e%2e") || lower.includes("%00")) return false;
-  if (/^[a-zA-Z]:\//.test(p)) return false;
-  return p.split("/").every((seg) =>
-    seg !== "" && seg !== "." && seg !== ".." && /^[a-zA-Z0-9._@-]+$/.test(seg)
-  );
-}
+const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 /** Build `InlineEditManager.handleRequest`. */
 export function createRequestHandler(opts: RequestHandlerOptions) {
@@ -66,11 +61,16 @@ export function createRequestHandler(opts: RequestHandlerOptions) {
   const allowTsx = opts.allowTsxFormat ?? ["admin"];
   const allowMdx = opts.allowMdxFormat ?? ["admin"];
   const allowTrusted = opts.allowTrustedHtml ?? ["admin"];
+  const authoringRoutes = createAuthoringRoutes(opts.authoring);
 
   return async function handleRequest(
     req: Request,
     ctx: InlineEditRequestContext,
   ): Promise<Response> {
+    if ((AUTHORING_PATHS as readonly string[]).includes(ctx.path)) {
+      return await authoringRoutes(req, ctx);
+    }
+
     const parts = ctx.path.split("/");
     if (parts.length !== 3 || parts[0] !== "content") return json({ error: "Not found" }, 404);
 

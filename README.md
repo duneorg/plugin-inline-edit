@@ -33,6 +33,31 @@ point in `transformResponse`:
 Admin identity comes from whichever plugin provides `auth.session` (the admin
 plugin does); with none, no bar is injected.
 
+## Adding pages and files from the page
+
+The bar carries three buttons, each shown when the editor's permission allows it: **+ Page** (a draft below
+the page being viewed), **+ Attachment** (a file stored beside the page and linked in its text) and
+**Publish** / **Unpublish**. They call `/api/inline-edit/{pages,media,publish}`, which use core's
+`runtime.authoring` service: the permission, the author rule (an author works only on pages they created),
+file types and size, names, hooks and the rebuild are decided there, for a site login and an admin session alike.
+
+Configure them in the plugin's entry in `plugins:`:
+
+```yaml
+plugins:
+  - src: jsr:@dune/plugin-inline-edit@3.3.0
+    config:
+      add:
+        - { id: story, label: "+ Story", parent: stories/default.md, template: post, frontmatter: { visible: true } }
+        - { id: page, label: "+ Page" }
+      buttons: { attachment: true, publish: true }   # false switches one off
+      labels: { attachment: "+ File", publish: "Publish", unpublish: "Unpublish" }
+```
+
+`parent` is `current` (the default), `root`, or the `sourcePath` of a page. A request can only choose one of
+these entries; it cannot send frontmatter or a parent of its own. A site whose content does not fit a child page
+(its own model, its own fields) writes its own routes on `runtime.authoring` instead.
+
 ## Installation
 
 Requires `@dune/core` ≥ 0.36 (the capability registry; earlier cores used `DunePlugin.adminServices`, which this plugin no longer implements).
