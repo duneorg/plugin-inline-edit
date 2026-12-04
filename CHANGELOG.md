@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased]
+
+Needs `@dune/core` 0.37.5 (`PluginRuntime.authoring`) and `@dune/plugin-api` 2.2.0.
+
+### Added
+
+- **Buttons to add a page, attach a file and publish, on the bar.** A signed-in editor gets `+ Page`
+  (below the page being viewed), `+ Attachment` (stored beside the page, linked at the cursor of an open body
+  editor or appended to the text) and `Publish` / `Unpublish`, each shown when their permission allows it, for a
+  site login or an admin session alike. New pages are drafts that editors see and can publish. In the
+  plugin's `config:`: `add:` lists page buttons (`id`, `label`, `parent` as `current`, `root` or a page's
+  `sourcePath`, `template`, `frontmatter`, `published`, `numbered`, `prompt`), `buttons:` switches
+  `add`, `attachment` and `publish` off, `labels:` renames them.
+- **Routes behind them, on core's authoring service:** `POST /api/inline-edit/pages` (`{ add, title, page }`),
+  `POST` and `DELETE /api/inline-edit/media`, `POST /api/inline-edit/publish`. The permission (`pages.create`,
+  `media.upload`, `media.delete`, `pages.update`), the author rule, file types and size, names, hooks and the
+  rebuild are core's. A request can only pick one of the configured entries, not frontmatter or a parent.
+- **The bar's Insert image button uploads a file** (Shift-click still pastes a URL), then inserts it at the cursor.
+- **`window.__DUNE_BODY_EDITOR__` exposes the open body editor, with a new `insertLink(url, text)`.** Scripts that
+  other plugins add to the bar can insert an image or link at the cursor, through the live session, instead of
+  rewriting the file. It is `null` when no body editor is open.
+
+### Changed
+
+- Depends on `@dune/plugin-api` 2.2.0 (exact) and sets `requiresCore`, so a core without the authoring service
+  skips the plugin with a message.
+
 ## [3.2.1] — 2026-12-03
 
 ### Fixed
@@ -22,13 +49,6 @@ Security release. Upgrade together with `@dune/core` 0.37.3 and
 ### Fixed
 
 - **Editing something that belongs to another file than the page now saves to that file.** On a page showing several files, such as posts listed on an article, a post's title or text was saved into the page's own file, replacing the page's title or body. Every such body is now editable too, not only the first.
-
-### Added
-
-- **A page can be created and a file uploaded from the page, with either kind of session.** `POST /api/inline-edit/pages` (`{ parent, title, template? }`) creates a numbered child page of `parent`, stamped with its creator, announces `onPageCreate` and rebuilds the index; `POST /api/inline-edit/media` (multipart `file` and `page`) stores a file beside the page and returns its URL, never overwriting. Both sit behind core's editor gate, so a site login works as well as the admin's, and an author may only upload to their own pages. A plugin adding buttons to the bar can use them instead of the admin's routes. Needs `@dune/plugin-api` 1.3.
-- **The bar's Insert image button uploads a file** (Shift-click still pastes a URL), then inserts it at the cursor.
-- **`window.__DUNE_BODY_EDITOR__` exposes the open body editor, with a new `insertLink(url, text)`.** Scripts that other plugins add to the bar can insert an image or link at the cursor, through the live session, instead of rewriting the file. It is `null` when no body editor is open.
-- **The bar says when a page is unpublished.** On a draft shown to an editor (`@dune/core` 0.37.2 and later, duneorg/dune#178) it carries an "Unpublished" label. Nothing changes on older cores.
 
 ## [3.1.0] — 2026-11-13
 

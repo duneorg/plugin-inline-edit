@@ -59,6 +59,8 @@ export interface InlineEditManagerOptions {
   allowMdxFormat?: readonly string[];
   /** Roles allowed to write pages with `trusted_html` (`system.content.allow_trusted_html`); default `["admin"]`. */
   allowTrustedHtml?: readonly string[];
-  /** Largest file the upload route takes, in bytes (default 50 MB). */
+  /** Largest file the upload route takes, in bytes (default 25 MB, `system.content.max_upload_mb`). */
   maxUploadBytes?: number;
+  /** The `add` entries of the plugin's config (buttons that add a page); default one `+ Page`. */
+  add?: readonly import("./config.ts").AddEntry[];
 }
