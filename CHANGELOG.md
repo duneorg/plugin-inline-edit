@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [3.3.0] — 2026-12-05
+
 Needs `@dune/core` 0.37.5 (`PluginRuntime.authoring`) and `@dune/plugin-api` 2.2.0.
 
 ### Added
