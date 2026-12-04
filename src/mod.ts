@@ -81,6 +81,14 @@ const plugin: DunePlugin = {
     );
   },
 
+  // The engine exists only now; the manager needs it to index a page it creates.
+  mount({ runtime, capabilities }) {
+    const manager = capabilities.get("editor.inline") as
+      | { attachEngine?(engine: typeof runtime.engine): void }
+      | undefined;
+    manager?.attachEngine?.(runtime.engine);
+  },
+
   transformResponse({ req, response, auth, page, capabilities }) {
     // Only inject for signed-in editors (a site user or the admin's user, core has
     // checked pages.update) on content pages.

@@ -25,6 +25,9 @@ Security release. Upgrade together with `@dune/core` 0.37.3 and
 
 ### Added
 
+- **A page can be created and a file uploaded from the page, with either kind of session.** `POST /api/inline-edit/pages` (`{ parent, title, template? }`) creates a numbered child page of `parent`, stamped with its creator, announces `onPageCreate` and rebuilds the index; `POST /api/inline-edit/media` (multipart `file` and `page`) stores a file beside the page and returns its URL, never overwriting. Both sit behind core's editor gate, so a site login works as well as the admin's, and an author may only upload to their own pages. A plugin adding buttons to the bar can use them instead of the admin's routes. Needs `@dune/plugin-api` 1.3.
+- **The bar's Insert image button uploads a file** (Shift-click still pastes a URL), then inserts it at the cursor.
+- **`window.__DUNE_BODY_EDITOR__` exposes the open body editor, with a new `insertLink(url, text)`.** Scripts that other plugins add to the bar can insert an image or link at the cursor, through the live session, instead of rewriting the file. It is `null` when no body editor is open.
 - **The bar says when a page is unpublished.** On a draft shown to an editor (`@dune/core` 0.37.2 and later, duneorg/dune#178) it carries an "Unpublished" label. Nothing changes on older cores.
 
 ## [3.1.0] — 2026-11-13

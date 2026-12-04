@@ -14,7 +14,7 @@ import type { InlineEditClient, InlineEditManagerOptions, InlineEditSession } fr
 import { deleteYDoc, loadYDoc, persistYDoc } from "./ydoc-manager.ts";
 import { connectClient } from "./ws-server.ts";
 import { commitDoc, patchFrontmatterFields, splitFile } from "./commit.ts";
-import { createRequestHandler } from "./http.ts";
+import { createRequestHandler, type PageEngine } from "./http.ts";
 import type { WriteGuard } from "./content-trust.ts";
 
 // ── Security limits ────────────────────────────────────────────────────────────
@@ -37,6 +37,11 @@ export interface InlineEditWriter {
     author: string,
     authorize?: WriteGuard,
   ): Promise<void>;
+  /**
+   * Give the manager the site's engine (page index and rebuild) so the `pages` route can index
+   * a page it creates. Called from `mount()`, the first point where the engine exists.
+   */
+  attachEngine(engine: PageEngine): void;
 }
 
 // ── Factory ────────────────────────────────────────────────────────────────────
@@ -56,6 +61,7 @@ export function createInlineEditManager(
 ): InlineEditManager & InlineEditWriter {
   const { storage, history, dataDir, contentDir, hooks } = opts;
   const autoFlushMs = opts.autoFlushMs ?? 120_000;
+  let engine: PageEngine | undefined;
 
   /**
    * In-memory map of sourcePath → { doc, awareness, session }.
@@ -257,6 +263,10 @@ export function createInlineEditManager(
 
     handleRequest: (req, ctx) => requestHandler(req, ctx),
 
+    attachEngine(e: PageEngine) {
+      engine = e;
+    },
+
     getPresence() {
       const result: import("@dune/plugin-api").DocumentPresence[] = [];
       for (const [sourcePath, { session }] of sessions) {
@@ -280,6 +290,9 @@ export function createInlineEditManager(
     allowTsxFormat: opts.allowTsxFormat,
     allowMdxFormat: opts.allowMdxFormat,
     allowTrustedHtml: opts.allowTrustedHtml,
+    engine: () => engine,
+    hooks,
+    maxUploadBytes: opts.maxUploadBytes,
     commit: manager.commit,
     patchFields: manager.patchFields,
   });

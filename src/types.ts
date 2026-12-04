@@ -59,4 +59,6 @@ export interface InlineEditManagerOptions {
   allowMdxFormat?: readonly string[];
   /** Roles allowed to write pages with `trusted_html` (`system.content.allow_trusted_html`); default `["admin"]`. */
   allowTrustedHtml?: readonly string[];
+  /** Largest file the upload route takes, in bytes (default 50 MB). */
+  maxUploadBytes?: number;
 }
