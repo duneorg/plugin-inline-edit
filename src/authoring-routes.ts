@@ -12,6 +12,7 @@
  * @module
  */
 
+import { resolveTokens } from "./tokens.ts";
 import type { InlineEditRequestContext } from "@dune/plugin-api";
 import { isAuthoringError } from "@dune/plugin-api";
 import { type AddEntry, DEFAULT_ADD } from "./config.ts";
@@ -73,7 +74,8 @@ export function createAuthoringRoutes(opts: AuthoringRoutesOptions = {}) {
           parent,
           title: typeof input.title === "string" ? input.title : "",
           template: entry.template,
-          frontmatter: entry.frontmatter,
+          frontmatter: entry.frontmatter &&
+            resolveTokens(entry.frontmatter, { username: ctx.editor.username }),
           published: entry.published,
           numbered: entry.numbered,
         });
