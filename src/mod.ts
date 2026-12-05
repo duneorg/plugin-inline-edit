@@ -49,7 +49,7 @@ type ContentTrustSettings = {
 
 const plugin: DunePlugin = {
   name: "inline-edit",
-  version: "3.3.0",
+  version: "3.4.0",
   requiresCore: MIN_CORE_VERSION,
   description:
     "Y.js-backed real-time inline content editing (TipTap WYSIWYG) with an editing bar, for any signed-in editor.",

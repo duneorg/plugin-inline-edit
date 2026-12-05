@@ -45,7 +45,7 @@ Configure them in the plugin's entry in `plugins:`:
 
 ```yaml
 plugins:
-  - src: jsr:@dune/plugin-inline-edit@3.3.0
+  - src: jsr:@dune/plugin-inline-edit@3.4.0
     config:
       add:
         - { id: story, label: "+ Story", parent: stories/default.md, template: post, frontmatter: { visible: true, date: "$today", author: "$user" } }
