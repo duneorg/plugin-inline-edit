@@ -120,6 +120,21 @@ Deno.test("pages: an entry of the config decides parent, template, frontmatter a
   assertEquals((t.calls[1][1] as { parent: unknown }).parent, null);
 });
 
+Deno.test("pages: tokens in the entry's frontmatter are resolved for this editor", async () => {
+  const t = setup({
+    add: [{
+      id: "story",
+      label: "+ Story",
+      frontmatter: { date: "$today", author: "$user", visible: true },
+    }],
+  });
+  await t.post("pages", { add: "story", title: "S", page: "stories/default.md" });
+  const fm = (t.calls[0][1] as { frontmatter: Record<string, unknown> }).frontmatter;
+  assertEquals(fm.author, "alice");
+  assertEquals(fm.visible, true);
+  assertEquals(/^\d{4}-\d\d-\d\d$/.test(fm.date as string), true);
+});
+
 Deno.test("pages: what a request cannot choose", async () => {
   const t = setup();
   // Only the entries of the config; not frontmatter, parent or template of its own.

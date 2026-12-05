@@ -48,13 +48,15 @@ plugins:
   - src: jsr:@dune/plugin-inline-edit@3.3.0
     config:
       add:
-        - { id: story, label: "+ Story", parent: stories/default.md, template: post, frontmatter: { visible: true } }
+        - { id: story, label: "+ Story", parent: stories/default.md, template: post, frontmatter: { visible: true, date: "$today", author: "$user" } }
         - { id: page, label: "+ Page" }
       buttons: { attachment: true, publish: true }   # false switches one off
       labels: { attachment: "+ File", publish: "Publish", unpublish: "Unpublish" }
 ```
 
-`parent` is `current` (the default), `root`, or the `sourcePath` of a page. A request can only choose one of
+`parent` is `current` (the default), `root`, or the `sourcePath` of a page. In `frontmatter`, a value that is exactly `$today` (`2026-12-05`), `$now` (ISO 8601, UTC)
+or `$user` (the editor's username) is filled in when the page is created, so it is in the first write; `$$` at
+the start of a value gives a literal `$`. A request can only choose one of
 these entries; it cannot send frontmatter or a parent of its own. A site whose content does not fit a child page
 (its own model, its own fields) writes its own routes on `runtime.authoring` instead.
 

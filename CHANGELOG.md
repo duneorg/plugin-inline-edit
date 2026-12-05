@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`add:` entries can fill in `date`, author and the like (#18).** A string in an entry's `frontmatter` that is exactly `$today` (`2026-12-05`), `$now` (an ISO 8601 timestamp, UTC) or `$user` (the editor's username) is replaced when the page is created, so the value is in the page's first write and a site needs no `onPageCreate` hook for it. Nested values are resolved too, other text is left as written and `$$` at the start gives a literal `$`.
+
 ## [3.3.0] — 2026-12-05
 
 Needs `@dune/core` 0.37.5 (`PluginRuntime.authoring`) and `@dune/plugin-api` 2.2.0.
